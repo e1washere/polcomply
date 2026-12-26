@@ -77,7 +77,7 @@ class XSDValidator:
         """Load and parse XSD schema"""
         try:
             # Parse XSD schema
-            self._schema_doc = etree.parse(str(self.schema_path))
+            self._schema_doc = etree.parse(str(self.schema_path), parser=etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False))
             self._schema = etree.XMLSchema(self._schema_doc)
             logger.info(f"XSD schema loaded successfully: {self.schema_path}")
         except etree.XMLSyntaxError as e:
@@ -106,7 +106,9 @@ class XSDValidator:
 
         try:
             # Parse XML document
-            xml_doc = etree.fromstring(xml_bytes)
+            xml_doc = etree.fromstring(xml_bytes, parser=etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False))
+            if xml_doc.getroottree().docinfo.doctype:
+                return [ValidationError("DOCTYPE declarations are not accepted", code="XML_DOCTYPE_FORBIDDEN")]
         except etree.XMLSyntaxError as e:
             # XML syntax error - document is malformed
             errors.append(

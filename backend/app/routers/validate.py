@@ -26,7 +26,7 @@ async def validate_xml(file: UploadFile):
     Perfect for businesses that need to ensure their invoices meet
     Polish e-invoicing requirements.
     """
-    if not file.filename.endswith(".xml"):
+    if not file.filename or not file.filename.lower().endswith(".xml"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Only XML files are accepted",
@@ -46,7 +46,9 @@ async def validate_xml(file: UploadFile):
         validator = XSDValidator(schema_path)
 
         # Read uploaded file
-        xml_content = await file.read()
+        xml_content = await file.read(5 * 1024 * 1024 + 1)
+        if len(xml_content) > 5 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="XML file exceeds the 5 MiB limit")
 
         # Validate XML
         errors = validator.validate(xml_content)
@@ -74,11 +76,13 @@ async def validate_xml(file: UploadFile):
             },
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Validation error: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Validation failed: {str(e)}",
+            detail="XML validation failed",
         )
 
 
